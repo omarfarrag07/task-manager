@@ -1,58 +1,286 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Task Management REST API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+## Overview
 
-## About Laravel
+This project is a RESTful Task Management API built with Laravel 12.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+The application supports user authentication, multi-tenancy, task management, caching, background jobs, and automated testing while following Laravel best practices and clean architecture principles.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+# Features
 
-## Learning Laravel
+## Authentication
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+* User Registration
+* User Login
+* User Logout
+* Token-based authentication using Laravel Sanctum
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Multi-Tenancy
 
-## Agentic Development
+Each user belongs to a single tenant (organization).
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Every task is associated with a tenant, and users can only access tasks that belong to their own organization.
 
-```bash
-composer require laravel/boost --dev
+Tenant isolation is implemented using:
 
-php artisan boost:install
+* Global Eloquent Scope (`TenantScope`)
+* Reusable `BelongsToTenant` trait
+* Laravel Authorization Policies (`TaskPolicy`)
+
+This ensures complete data isolation between tenants.
+
+---
+
+## Task Management
+
+The API supports full CRUD operations for tasks.
+
+Each task contains:
+
+* Title
+* Description
+* Status (`todo`, `in_progress`, `done`)
+* Due Date
+
+Supported endpoints:
+
+* Create Task
+* List Tasks
+* View Task
+* Update Task
+* Delete Task
+
+---
+
+## Filtering & Searching
+
+Task listing supports:
+
+* Filter by status
+* Search by title
+* Pagination
+
+Example:
+
+```
+GET /api/tasks?status=done
+
+GET /api/tasks?search=laravel
+
+GET /api/tasks?page=2
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Performance
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Redis Caching
 
-## Code of Conduct
+Task listings are cached using Redis.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+Cache keys are generated per tenant and include:
 
-## Security Vulnerabilities
+* Tenant ID
+* Page
+* Status filter
+* Search keyword
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Whenever a task is created, updated, or deleted, the tenant's cached task listings are automatically invalidated.
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Queue Jobs
+
+A queued background job (`LogTaskActivity`) is dispatched whenever a task is:
+
+* Created
+* Updated
+* Deleted
+
+The job stores activity logs and simulates sending notifications without delaying the API response.
+
+---
+
+## Validation
+
+Laravel Form Requests are used to validate every incoming request.
+
+Examples include:
+
+* RegisterRequest
+* LoginRequest
+* StoreTaskRequest
+* UpdateTaskRequest
+
+---
+
+## API Resources
+
+Laravel API Resources are used to format JSON responses.
+
+This keeps response formatting separate from business logic and ensures a consistent API structure.
+
+---
+
+## Testing
+
+Feature tests were written for:
+
+### Authentication
+
+* User Registration
+* User Login
+* Invalid Login
+* User Logout
+
+### Task Management
+
+* Create Task
+* List Tasks
+* View Task
+* Update Task
+* Delete Task
+* Filter by Status
+* Search by Title
+* Pagination
+
+### Tenant Isolation
+
+* Prevent listing another tenant's tasks
+* Prevent viewing another tenant's tasks
+* Prevent updating another tenant's tasks
+* Prevent deleting another tenant's tasks
+
+---
+
+# Technologies Used
+
+* PHP 8.x
+* Laravel 12
+* Laravel Sanctum
+* Redis
+* MySQL
+* PHPUnit
+
+---
+
+# Installation
+
+Clone the repository:
+
+```bash
+git clone <repository-url>
+
+cd task-manager-api
+```
+
+Install dependencies:
+
+```bash
+composer install
+```
+
+Create the environment file:
+
+```bash
+cp .env.example .env
+```
+
+Generate the application key:
+
+```bash
+php artisan key:generate
+```
+
+Configure your database and Redis connection inside `.env`.
+
+Run the migrations:
+
+```bash
+php artisan migrate
+```
+
+Start the application:
+
+```bash
+php artisan serve
+```
+
+Run the queue worker:
+
+```bash
+php artisan queue:work
+```
+
+---
+
+# Running Tests
+
+Run all automated tests:
+
+```bash
+php artisan test
+```
+
+---
+
+# API Endpoints
+
+## Authentication
+
+| Method | Endpoint        |
+| ------ | --------------- |
+| POST   | `/api/register` |
+| POST   | `/api/login`    |
+| POST   | `/api/logout`   |
+
+---
+
+## Tasks
+
+| Method | Endpoint          |
+| ------ | ----------------- |
+| GET    | `/api/tasks`      |
+| POST   | `/api/tasks`      |
+| GET    | `/api/tasks/{id}` |
+| PUT    | `/api/tasks/{id}` |
+| DELETE | `/api/tasks/{id}` |
+
+---
+
+# Project Structure
+
+```
+app
+├── Http
+│   ├── Controllers
+│   ├── Requests
+│   └── Resources
+├── Jobs
+├── Models
+├── Policies
+├── Scopes
+├── Traits
+```
+
+The project separates responsibilities using Laravel best practices:
+
+* Controllers handle HTTP requests.
+* Form Requests handle validation.
+* API Resources format responses.
+* Policies handle authorization.
+* Global Scopes enforce tenant isolation.
+* Traits provide reusable tenant behavior.
+* Jobs handle background processing.
+
+---
+
+# AI Usage
+
+AI was used as a development assistant to discuss architecture, explain Laravel best practices, review implementation decisions, generate initial test scaffolding, and help debug issues during development.
+
+All implementation decisions, code integration, testing, and final verification were completed manually.
